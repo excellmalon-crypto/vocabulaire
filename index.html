@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#c2410c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Vocabulaire français</title>
+<style>
+:root{--bg:#fbf7f1;--card:#fff;--ink:#241f1a;--mute:#7a6f63;--acc:#c2410c;--acc2:#fde6d8;--line:#e8dfd3}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#17130f;--card:#241e18;--ink:#f3ece3;--mute:#a79b8d;--acc:#fb923c;--acc2:#3a2616;--line:#3a3128}}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Georgia,serif;padding:16px;padding-top:calc(16px + env(safe-area-inset-top,0px));padding-bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:720px;margin:0 auto}
+h1{font-size:1.5rem;margin:.2em 0 12px}
+.tabs{display:flex;gap:6px;margin-bottom:14px;font-family:system-ui,sans-serif}
+.tabs button{flex:1;padding:10px 4px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font-size:.9rem}
+.tabs button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+textarea,input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;margin-bottom:8px}
+textarea{min-height:80px;resize:vertical}
+.btn{padding:11px 16px;border:0;border-radius:10px;background:var(--acc);color:#fff;font:600 .95rem system-ui,sans-serif}
+.btn.alt{background:var(--acc2);color:var(--acc)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
+.card h2{margin:0 0 2px;font-size:1.35rem;color:var(--acc)}
+.tag{display:inline-block;font:.75rem system-ui,sans-serif;background:var(--acc2);color:var(--acc);padding:2px 8px;border-radius:99px;margin:0 6px 6px 0}
+.lbl{font:700 .72rem system-ui,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:12px 0 4px}
+ul{margin:0;padding-left:20px}
+.msg{color:var(--mute);font-family:system-ui,sans-serif;font-size:.9rem}
+.small{font:.8rem system-ui,sans-serif;color:var(--mute)}
+.stats{display:flex;gap:8px;flex-wrap:wrap;font:.85rem system-ui,sans-serif;margin-bottom:6px}
+.stats span{background:var(--acc2);color:var(--acc);padding:4px 10px;border-radius:99px}
+summary{cursor:pointer}.hidden{display:none}
+</style>
+</head>
+<body>
+<h1>Vocabulaire français</h1>
+<div class="tabs"><button id="t1" class="on">Réviser</button><button id="t2">Liste</button><button id="t3">Ajouter</button></div>
+<section id="v1"><div id="rev"></div></section>
+<section id="v2" class="hidden"><input id="sq" placeholder="Filtrer la liste…"><div id="lst"></div></section>
+<section id="v3" class="hidden">
+<div class="card"><div class="lbl">Analyser un mot ou une phrase (Internet requis)</div>
+<textarea id="an_t" placeholder="Colle un mot, une expression ou une phrase…"></textarea>
+<button class="btn" id="an_ok">Analyser</button> <span id="an_msg" class="msg"></span><div id="an_out"></div></div>
+<div class="card"><div class="lbl">Ajouter un mot</div>
+<input id="a_m" placeholder="Mot ou expression"><input id="a_c" placeholder="Nature (nom, verbe… facultatif)">
+<textarea id="a_d" placeholder="Définition"></textarea><textarea id="a_e" placeholder="Une phrase d’exemple (facultatif)"></textarea>
+<input id="a_s" placeholder="Synonymes séparés par des virgules (facultatif)"><input id="a_l" placeholder="Livre (facultatif)">
+<button class="btn" id="a_ok">Ajouter</button> <span id="a_msg" class="msg"></span></div>
+<div class="card"><div class="lbl">Importer des cartes</div>
+<p class="small">Colle ici les cartes exportées depuis la version en ligne. Les mots déjà présents sont gardés tels quels.</p>
+<textarea id="i_t" placeholder="Colle ici…"></textarea><button class="btn alt" id="i_ok">Importer</button> <span id="i_msg" class="msg"></span></div>
+<div class="card"><div class="lbl">Sauvegarde</div>
+<p class="small">Copie ce texte et garde-le (notes, message à toi-même) pour ne pas perdre tes cartes.</p>
+<button class="btn alt" id="e_ok">Afficher mes cartes</button><textarea id="e_t" class="hidden" readonly></textarea></div>
+<div class="card"><div class="lbl">Réglages de l’analyse</div>
+<p class="small">Colle ici ta clé Google AI Studio. Elle reste dans ton téléphone et n’est jamais envoyée ailleurs qu’à Google.</p>
+<input id="k_key" type="password" autocomplete="off" placeholder="Clé API"><input id="k_model" placeholder="Nom du modèle">
+<button class="btn alt" id="k_ok">Enregistrer</button> <span id="k_msg" class="msg"></span></div>
+</section>
+<script>
+(function(){
+var cards=[],stats={jours:[]},idx=0,shown=false,res='',ans='',flt='jour',bookF='',sess=[],SESS=10;
+function $(i){return document.getElementById(i)}
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function norm(s){return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim()}
+function key(s){return norm(s).replace(/ /g,'-').slice(0,60)||('c'+Date.now().toString(36))}
+function list(t,a,p){if(!a||!a.length)return;p.appendChild(el('div','lbl',t));var u=el('ul');a.forEach(function(s){u.appendChild(el('li',null,s))});p.appendChild(u)}
+function lget(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
+function lset(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function saveAll(){lset('vocab',cards)}
+function fmt(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function markDay(){var t=fmt(new Date());if(stats.jours.indexOf(t)<0){stats.jours.push(t);stats.jours=stats.jours.slice(-90);lset('vocab_stats',stats)}}
+function streak(){var s={};stats.jours.forEach(function(j){s[j]=1});var n=0,d=new Date();if(!s[fmt(d)])d.setDate(d.getDate()-1);while(s[fmt(d)]){n++;d.setDate(d.getDate()-1)}return n}
+function acq(c){return (c.vu||0)>=5}
+function state(c){return acq(c)?'acquis':((c.due||0)<=Date.now()?'jour':'plus')}
+function inBook(c){return !bookF||(c.livres||[]).indexOf(bookF)>=0}
+function cnt(s){return cards.filter(function(c){return inBook(c)&&(s==='all'||state(c)===s)}).length}
+function startSess(){var p=cards.filter(function(c){return inBook(c)&&(flt==='all'||state(c)===flt)});p.sort(function(a,b){return (a.vu||0)-(b.vu||0)||a.date-b.date});sess=p.slice(0,SESS);idx=0;shown=false;res=''}
+function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}
+
+function renderRev(){
+  var r=$('rev');r.textContent='';
+  if(!cards.length){r.appendChild(el('p','msg','Aucune carte pour l’instant. Va dans « Ajouter » pour en créer ou en importer.'));return}
+  var wk=cards.filter(function(c){return Date.now()-c.date<6048e5}).length,st=el('div','stats'),sk=streak();
+  st.appendChild(el('span',null,'🔥 '+sk+' jour'+(sk>1?'s':'')+' de suite'));st.appendChild(el('span',null,wk+' ajouté'+(wk>1?'s':'')+' cette semaine'));st.appendChild(el('span',null,cards.filter(acq).length+' acquis'));r.appendChild(st);
+  var books=[];cards.forEach(function(c){(c.livres||[]).forEach(function(b){if(books.indexOf(b)<0)books.push(b)})});
+  if(books.length){var sel=el('select'),o0=el('option',null,'Tous les livres');o0.value='';sel.appendChild(o0);books.forEach(function(b){var o=el('option',null,b);o.value=b;if(b===bookF)o.selected=true;sel.appendChild(o)});sel.onchange=function(){bookF=sel.value;startSess();renderRev()};r.appendChild(sel)}
+  var bar=el('div','row');
+  [['jour','À réviser ('+cnt('jour')+')'],['plus','Plus tard ('+cnt('plus')+')'],['acquis','Acquis ('+cnt('acquis')+')'],['all','Tous ('+cnt('all')+')']].forEach(function(f){var b=el('button','btn'+(flt===f[0]?'':' alt'),f[1]);b.onclick=function(){flt=f[0];startSess();renderRev()};bar.appendChild(b)});
+  r.appendChild(bar);
+  if(!sess.length){r.appendChild(el('p','msg',flt==='jour'?'Rien à réviser aujourd’hui, reviens demain 🎉':'Rien ici pour l’instant.'));return}
+  if(idx>=sess.length){r.appendChild(el('p',null,'Session terminée 👏'));var nb=el('button','btn','Nouvelle session');nb.onclick=function(){startSess();renderRev()};r.appendChild(nb);return}
+  var c=sess[idx],f=el('div','card');
+  if(!shown){
+    f.appendChild(el('div','lbl','Retrouve le mot'));f.appendChild(el('p',null,c.definition));
+    var ex=(c.exemples||[])[0];if(ex){var m=ex;try{m=ex.replace(new RegExp(esc(c.entree),'gi'),'____')}catch(e){}f.appendChild(el('p','small',m))}
+    if(c.categorie)f.appendChild(el('span','tag',c.categorie));
+    f.appendChild(el('span','tag','Indice : commence par « '+c.entree.charAt(0).toUpperCase()+' » · '+c.entree.replace(/ /g,'').length+' lettres'));
+    var inp=el('input');inp.placeholder='Écris le mot…';inp.autocomplete='off';inp.autocapitalize='off';f.appendChild(inp);
+    var rw=el('div','row'),v=el('button','btn','Vérifier'),sk2=el('button','btn alt','Je ne sais pas');
+    v.onclick=function(){var a=norm(inp.value);ans=inp.value.trim();res=a===norm(c.entree)?'ok':(a&&(c.synonymes||[]).some(function(s){return norm(s)===a})?'syn':'ko');shown=true;renderRev()};
+    sk2.onclick=function(){res='skip';shown=true;renderRev()};
+    inp.onkeydown=function(e){if(e.key==='Enter')v.onclick()};
+    rw.appendChild(v);rw.appendChild(sk2);f.appendChild(rw);r.appendChild(f);
+  }else{
+    f.appendChild(el('p','msg',res==='ok'?'✅ Bien joué !':res==='syn'?'Presque ! « '+ans+' » est un synonyme, mais le mot cherché est :':'Voici la réponse :'));
+    f.appendChild(el('h2',null,c.entree));(c.livres||[]).forEach(function(b){f.appendChild(el('span','tag','📖 '+b))});
+    f.appendChild(el('p',null,c.definition));list('Exemples',c.exemples,f);list('Tournures',c.tournures,f);r.appendChild(f);
+    var row=el('div','row'),b1=el('button','btn'+(res==='ok'||res==='syn'?' alt':''),'À revoir'),b3=el('button','btn alt','Difficile'),b2=el('button','btn'+(res==='ok'?'':' alt'),'Je savais');
+    b1.onclick=function(){next(c,0)};b3.onclick=function(){next(c,2)};b2.onclick=function(){next(c,1)};
+    row.appendChild(b1);row.appendChild(b3);row.appendChild(b2);r.appendChild(row);
+  }
+  r.appendChild(el('p','small',(idx+1)+'/'+sess.length+' · niveau '+Math.min(5,c.vu||0)+'/5'));
+}
+function next(c,ok){var n=c.vu||0;if(ok===2){c.due=Date.now()+864e5}else{c.vu=ok?n+1:Math.max(0,n-2);c.due=ok?Date.now()+[1,3,7,14,30][Math.min(n,4)]*864e5:Date.now()}
+  saveAll();markDay();idx++;shown=false;res='';renderRev()}
+function renderList(){
+  var o=$('lst');o.textContent='';var q=norm($('sq').value);
+  var l=cards.filter(function(c){return !q||norm(c.entree).indexOf(q)>=0}).sort(function(a,b){return a.entree.localeCompare(b.entree,'fr',{sensitivity:'base'})});
+  o.appendChild(el('p','small',l.length+' mot'+(l.length>1?'s':'')));var letter='';
+  l.forEach(function(c){var L=norm(c.entree).charAt(0).toUpperCase();if(L!==letter){letter=L;o.appendChild(el('div','lbl',L))}
+    var d=document.createElement('details');d.className='card';var s=document.createElement('summary');s.textContent=c.entree+' · '+({acquis:'acquis',jour:'à réviser',plus:'plus tard'})[state(c)];d.appendChild(s);
+    d.appendChild(el('p',null,c.definition));list('Exemples',c.exemples,d);(c.livres||[]).forEach(function(b){d.appendChild(el('span','tag','📖 '+b))});
+    var x=el('button','btn alt','Supprimer ce mot');x.style.display='block';x.onclick=function(){if(x.dataset.s){cards=cards.filter(function(k){return k.id!==c.id});saveAll();renderList()}else{x.dataset.s='1';x.textContent='Confirmer la suppression'}};d.appendChild(x);o.appendChild(d)});
+}
+function tab(n){[1,2,3].forEach(function(i){$('v'+i).classList.toggle('hidden',n!==i);$('t'+i).classList.toggle('on',n===i)});if(n===1){startSess();renderRev()}if(n===2)renderList()}
+[1,2,3].forEach(function(i){$('t'+i).onclick=function(){tab(i)}});$('sq').oninput=renderList;
+
+$('a_ok').onclick=function(){
+  var m=$('a_m').value.trim(),d=$('a_d').value.trim();if(!m||!d){$('a_msg').textContent='Il faut au moins le mot et sa définition.';return}
+  var id=key(m),old=cards.filter(function(x){return x.id===id})[0],bk=$('a_l').value.trim(),e=$('a_e').value.trim();
+  var rec=old||{id:id,date:Date.now(),vu:0,due:0,livres:[]};
+  rec.entree=m;rec.categorie=$('a_c').value.trim();rec.definition=d;rec.exemples=(curEx.length&&e===curEx[0])?curEx:(e?[e]:(rec.exemples||[]));rec.tournures=curT.length?curT:(rec.tournures||[]);
+  rec.synonymes=$('a_s').value.split(',').map(function(s){return s.trim()}).filter(Boolean);
+  if(bk&&rec.livres.indexOf(bk)<0)rec.livres.push(bk);
+  if(!old)cards.push(rec);saveAll();
+  ['a_m','a_c','a_d','a_e','a_s'].forEach(function(i){$(i).value=''});curT=[];curEx=[];$('a_msg').textContent='Ajouté ✓';
+};
+$('i_ok').onclick=function(){
+  try{var a=JSON.parse($('i_t').value),n=0;if(!Array.isArray(a))throw 0;
+    a.forEach(function(c){if(c&&c.id&&c.entree&&!cards.some(function(x){return x.id===c.id})){cards.push(c);n++}});
+    saveAll();$('i_msg').textContent=n+' carte'+(n>1?'s':'')+' importée'+(n>1?'s':'')+' ✓';$('i_t').value=''}
+  catch(e){$('i_msg').textContent='Texte non reconnu : copie bien tout l’export.'}
+};
+$('e_ok').onclick=function(){var t=$('e_t');t.value=JSON.stringify(cards);t.classList.remove('hidden');t.select()};
+
+var curT=[],curEx=[],DEF_MODEL='gemini-3.1-flash-lite';
+var PROMPT="Tu es un lexicographe français rigoureux et pédagogue. Tu aides une francophone, étudiante, qui lit des livres et veut enrichir son vocabulaire. Réponds UNIQUEMENT par un objet JSON valide, sans Markdown ni commentaire. Texte à analyser : « {T} ». "+
+"Règles : écris tout en français correct ; ne donne que des informations dont tu es sûr ; si le mot n’existe pas, est mal orthographié ou t’est inconnu, explique-le dans le champ \"remarque\" au lieu d’inventer. "+
+"Cas 1, un mot ou une expression de moins de 6 mots : {\"type\":\"mot\",\"entree\":\"forme du dictionnaire (infinitif, singulier)\",\"categorie\":\"nature grammaticale suivie du niveau de langue entre parenthèses, par exemple adjectif (soutenu)\",\"definition\":\"définition claire du sens le plus courant, en une ou deux phrases, sans employer le mot lui-même ni un mot de sa famille\",\"autres_sens\":\"un autre sens important s’il y en a un, sinon chaîne vide\",\"exemples\":[\"trois phrases naturelles, de contextes différents (conversation, texte littéraire, actualité), où le sens se devine ; chaque phrase contient le mot ou l’expression, éventuellement conjugué\"],\"tournures\":[\"deux à quatre locutions ou constructions réellement usitées avec ce mot\"],\"synonymes\":[\"deux à quatre vrais synonymes, du plus proche au moins proche\"],\"remarque\":\"\"}. "+
+"Cas 2, une phrase : {\"type\":\"phrase\",\"resume\":\"sens de la phrase en une ligne\",\"expressions\":[\"trois à six mots ou expressions utiles à retenir, tels qu’ils apparaissent dans la phrase\"],\"remarque\":\"\"}.";
+async function callAI(prompt){
+  var k=lget('vocab_key',''),model=lget('vocab_model',DEF_MODEL);
+  if(!k)throw {code:'nokey'};
+  var r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':k},body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:{responseMimeType:'application/json'}})});
+  if(!r.ok)throw {code:'http',status:r.status};
+  var j=await r.json(),t=j.candidates[0].content.parts.map(function(p){return p.text||''}).join('');
+  return JSON.parse(t.replace(/```json|```/g,'').trim());
+}
+function aiError(e){
+  if(e&&e.code==='nokey')return 'Colle d’abord ta clé dans « Réglages de l’analyse », en bas de cette page.';
+  if(e&&e.code==='http'){if(e.status===429)return 'Limite gratuite atteinte : réessaie dans une minute, ou demain.';if(e.status===400||e.status===403)return 'Clé refusée : vérifie-la dans les réglages.';if(e.status===404)return 'Modèle introuvable : change le nom du modèle dans les réglages.';return 'Erreur du service ('+e.status+'). Réessaie plus tard.'}
+  if(e instanceof TypeError)return 'Pas de connexion Internet : l’analyse en a besoin.';
+  return 'L’analyse n’a pas marché, réessaie.';
+}
+async function analyse(text){
+  var out=$('an_out'),msg=$('an_msg');out.textContent='';text=(text||'').trim();if(!text)return;
+  msg.textContent='Analyse en cours…';$('an_ok').disabled=true;
+  try{
+    var d=await callAI(PROMPT.replace('{T}',text.replace(/[«»]/g,'')));msg.textContent='';
+    if(d.type==='phrase'){
+      out.appendChild(el('p','small',String(d.resume||'')));if(d.remarque)out.appendChild(el('p','small','Remarque : '+d.remarque));
+      (d.expressions||[]).forEach(function(x){var b=el('button','btn alt',String(x));b.style.margin='4px 6px 0 0';b.onclick=function(){$('an_t').value=x;analyse(x)};out.appendChild(b)});
+    }else{
+      $('a_m').value=d.entree||text;$('a_c').value=d.categorie||'';$('a_d').value=(d.definition||'')+(d.autres_sens?' Autre sens : '+d.autres_sens:'');
+      curEx=(d.exemples||[]).map(String);curT=(d.tournures||[]).map(String);$('a_e').value=curEx[0]||'';
+      $('a_s').value=(d.synonymes||[]).join(', ');
+      out.appendChild(el('p','msg','✅ Fiche remplie ci-dessous : vérifie, ajoute le livre si tu veux, puis touche « Ajouter ».'));if(d.remarque)out.appendChild(el('p','msg','Remarque : '+d.remarque));
+    }
+  }catch(e){msg.textContent='';out.appendChild(el('p','msg',aiError(e)))}
+  $('an_ok').disabled=false;
+}
+$('an_ok').onclick=function(){analyse($('an_t').value)};
+$('k_model').value=lget('vocab_model',DEF_MODEL);if(lget('vocab_key',''))$('k_key').placeholder='Clé enregistrée ✓ (colle-en une autre pour la changer)';
+$('k_ok').onclick=function(){var k=$('k_key').value.trim(),m=$('k_model').value.trim()||DEF_MODEL;if(k)lset('vocab_key',k);lset('vocab_model',m);$('k_key').value='';$('k_key').placeholder='Clé enregistrée ✓';$('k_msg').textContent='Enregistré ✓'};
+cards=lget('vocab',[]);stats=lget('vocab_stats',{jours:[]});if(!Array.isArray(stats.jours))stats={jours:[]};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+startSess();renderRev();
+})();
+</script>
+</body>
+</html>
